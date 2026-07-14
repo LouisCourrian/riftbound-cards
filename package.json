@@ -1,0 +1,51 @@
+{
+  "name": "riftbound-cards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open database of every Riftbound TCG card, scraped from the official Card Gallery and errata pages. Not affiliated with Riot Games.",
+  "license": "MIT",
+  "keywords": [
+    "riftbound",
+    "tcg",
+    "card-database",
+    "scraper",
+    "playwright",
+    "riot-games",
+    "league-of-legends"
+  ],
+  "scripts": {
+    "discover": "tsx src/scrape/network-discovery.ts",
+    "scrape:gallery": "tsx src/scrape/gallery.scraper.ts",
+    "scrape:errata": "tsx src/scrape/errata.scraper.ts",
+    "normalize": "tsx src/normalize/build-normalized-cards.ts",
+    "validate": "tsx src/validate/validate-cards.ts",
+    "db:push": "prisma db push",
+    "db:seed": "tsx src/db/seed.ts",
+    "export": "tsx src/export/export-json.ts && tsx src/export/export-csv.ts",
+    "update": "npm run scrape:gallery && npm run scrape:errata && npm run normalize && npm run validate && npm run db:seed && npm run export",
+    "release": "tsx scripts/release.ts",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "csv-parse": "^5.5.6",
+    "csv-stringify": "^6.5.1",
+    "playwright": "^1.48.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "prisma": "^5.22.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  },
+  "allowScripts": {
+    "@prisma/client@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "esbuild@0.28.1": true,
+    "esbuild@0.21.5": true,
+    "prisma@5.22.0": true
+  }
+}

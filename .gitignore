@@ -1,0 +1,32 @@
+node_modules/
+dist/
+.env
+.env.local
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Local database and scraper outputs
+data/riftbound.db
+data/riftbound.db-journal
+data/raw/network/
+data/raw/screenshots/
+data/raw/gallery-cards.raw.json
+data/raw/errata.raw.json
+data/raw/network-report.json
+data/normalized/cards.normalized.json
+data/normalized/card_errata.normalized.json
+data/normalized/review-needed.json
+data/normalized/validation-report.json
+data/normalized/changes.json
+data/exports/
+data/release-notes-*.md
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/

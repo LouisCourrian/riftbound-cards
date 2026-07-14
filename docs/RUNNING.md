@@ -1,0 +1,173 @@
+# Running the pipeline
+
+Everything you need to go from a fresh clone to a populated SQLite database
+and JSON/CSV exports.
+
+## Requirements
+
+- **Node.js 20+** (developed against Node 24).
+- **npm** (ships with Node).
+- ~1 GB free disk for Playwright's Chromium download and the raw HTML
+  snapshots.
+
+## First-time install
+
+```bash
+git clone <your-fork>
+cd riftbound-cards
+npm install
+npx playwright install chromium
+cp .env.example .env
+```
+
+The `.env` file only holds `DATABASE_URL` (SQLite file path relative to
+`prisma/schema.prisma`). The default puts the database at
+`data/riftbound.db`.
+
+## The scripts
+
+Every step is a standalone npm script so you can debug in isolation.
+
+| Script | What it does |
+| --- | --- |
+| `npm run discover` | One-shot inspection of the Card Gallery's network layer. Dumps every JSON response to `data/raw/network/` and a summary to `data/raw/network-report.json`. Useful the first time you touch the site to see if a machine-readable feed appeared. |
+| `npm run scrape:gallery` | Opens every card in the gallery via hash navigation, extracts the modal fields, waits for the CDN image to load, writes `data/raw/gallery-cards.raw.json`. ~5 min for the current ~1 080 cards. |
+| `npm run scrape:errata` | Walks the Rules Hub, follows every errata link, parses each page's DOM into a flat `data/raw/errata.raw.json`. |
+| `npm run normalize` | Reads the two raw files + the manual CSV, produces `data/normalized/cards.normalized.json`, `card_errata.normalized.json` and a `review-needed.json` for anything worth a human look. |
+| `npm run validate` | Sanity checks on the normalised data. Fails non-zero if a card has no name, no card_type, duplicate `card_code`, etc. Writes `data/normalized/validation-report.json`. |
+| `npm run db:push` | `prisma db push` — sync the schema to SQLite. Only needed on first install and after editing `prisma/schema.prisma`. |
+| `npm run db:seed` | Loads the normalised JSON into SQLite. Incremental: skips unchanged rows, writes a `data/normalized/changes.json` changelog. |
+| `npm run export` | Writes `data/exports/cards.json`, `cards.csv`, `card_errata.csv`. |
+| `npm run update` | The whole pipeline in one line: `scrape:gallery → scrape:errata → normalize → validate → db:seed → export`. |
+| `npm test` | Runs the Vitest suite. |
+
+## Typical first-run
+
+```bash
+npm install
+npx playwright install chromium
+cp .env.example .env
+npm run db:push                       # create the SQLite file + schema
+npm run scrape:gallery                # ~5 min
+npm run scrape:errata                 # ~30 s
+npm run normalize
+npm run validate
+npm run db:seed
+npm run export
+```
+
+or, once you know it works:
+
+```bash
+npm run db:push
+npm run update
+```
+
+## Updating when new cards drop
+
+```bash
+npm run update
+```
+
+Re-scrapes the gallery + errata, diffs against the current DB, and prints
+something like:
+
+```
+Cards: +12 new, ~3 changed, =1068 unchanged, -0 missing
+  Sample changes:
+    ogn-108-298 — Ryze, Rune Mage: abilityCorrected, abilityEffective, hasErrata
+```
+
+Full per-field diff lands in `data/normalized/changes.json`. If a card that
+was in the DB isn't in the latest scrape (say a set was rotated), it's
+**flagged, not deleted** — you decide what to do.
+
+If you edit `prisma/schema.prisma`, run `npm run db:push` before `npm run
+db:seed` (or before `npm run update`).
+
+## Errata sources
+
+Two sources are merged at `normalize` time:
+
+- **`data/manual/card_errata.csv`** — hand-maintained. Header:
+  ```
+  errata_code,card_name,set_code,card_set,card_number,original,corrected,effective_date,source_url
+  ```
+  Only `card_name` and `corrected` are strictly required. Empty rows are
+  ignored.
+- **`data/raw/errata.raw.json`** — output of `scrape:errata`, which walks
+  <https://playriftbound.com/en-us/rules-hub/> and parses the three
+  layouts (Origins, Spiritforged, Unleashed).
+
+**On a collision (same `<cardSet>||<cardName>`) the manual CSV always wins.**
+Use that to fix any errata the scraper mis-attributes — for example the
+official "Leblanc, Deceiver" errata whose subtitle doesn't match any card
+currently in the gallery.
+
+## Publishing a release
+
+Each snapshot is published to GitHub as a dated release. The version is
+always `v<YYYY-MM-DD>` (UTC) so consumers can pin to a specific date.
+
+```bash
+npm run update    # scrape → normalize → seed → export
+npm run release   # publish v<YYYY-MM-DD> with cards.json, cards.csv, riftbound.db
+```
+
+The `release` script:
+
+- picks today's date as the tag,
+- refuses to run if that tag already exists (pass `--force` to replace),
+- auto-generates release notes from `data/normalized/changes.json`
+  (delta since the previous seed — new / changed / missing cards),
+- calls `gh release create` with the three assets attached.
+
+Prerequisites: the [GitHub CLI](https://cli.github.com/) installed and
+authenticated (`gh auth login`), and the current repo linked to a GitHub
+remote (`gh repo create` or `git remote add origin …`).
+
+## Directory reference
+
+```
+data/
+├─ raw/
+│  ├─ network/                     # every JSON captured by `discover`
+│  ├─ screenshots/                 # only populated when a modal fails to parse
+│  ├─ gallery-cards.raw.json       # output of scrape:gallery
+│  ├─ errata.raw.json              # output of scrape:errata
+│  └─ network-report.json          # summary from `discover`
+├─ manual/
+│  └─ card_errata.csv              # you edit this; git-tracked
+├─ normalized/
+│  ├─ cards.normalized.json        # normalised cards + errata applied
+│  ├─ card_errata.normalized.json  # merged errata (scraped + manual)
+│  ├─ review-needed.json           # things a human should look at
+│  ├─ validation-report.json       # output of `validate`
+│  └─ changes.json                 # last-seed's diff report
+├─ exports/
+│  ├─ cards.json                   # arrays stay arrays
+│  ├─ cards.csv                    # arrays serialized as JSON strings
+│  └─ card_errata.csv
+└─ riftbound.db                    # SQLite (created by `db:push`)
+```
+
+Every directory except `data/manual/` is git-ignored so you can safely
+delete anything under `data/raw/`, `data/normalized/` or `data/exports/`
+and rebuild it from the pipeline.
+
+## Troubleshooting
+
+- **`page.evaluate: ReferenceError: __name is not defined`** — you edited a
+  Playwright script but removed the `__name` shim at the top of the scraper.
+  It exists because `tsx`/esbuild wraps inner arrows with a helper that
+  isn't defined in the browser context. Restore the `addInitScript` call.
+- **All `imageUrl` values are `data:image/svg+xml,...`** — the modal parser
+  isn't waiting for the CDN image to resolve. Check that the second
+  `waitForFunction` block in `src/scrape/modal-parser.ts` is still there.
+- **"Grid did not visibly grow after selecting 'All Sets'"** — the Set
+  filter click didn't take. Check that `data-testid="card-sets-radio-group-item-all"`
+  still exists on the page and adjust `selectAllSets` in
+  `src/scrape/gallery.scraper.ts` if the SPA changed.
+- **`review-needed.json` keeps growing across runs** — the merge in
+  `build-normalized-cards.ts` should only preserve scraper screenshot
+  entries. Everything else is regenerated per run.

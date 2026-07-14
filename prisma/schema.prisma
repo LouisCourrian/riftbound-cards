@@ -1,0 +1,89 @@
+// Riftbound scraper — SQLite schema.
+//
+// Notes:
+// - Fields that are conceptually arrays (card_type_labels, tags) are stored
+//   as JSON strings in SQLite and re-hydrated as arrays in the JSON exports.
+// - Timestamps live on both tables so downstream consumers can dedupe /
+//   detect stale rows.
+// - Power's rune-colour requirement always equals the card's Domain in
+//   Riftbound, so there is no separate "power domain" column. Bicolor
+//   variants let you pay with either matching rune.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Card {
+  id              Int      @id @default(autoincrement())
+
+  sourceCardId    String?  @map("source_card_id")
+  cardCode        String?  @unique @map("card_code")
+
+  name            String
+  subtitle        String?
+  fullName        String?  @map("full_name")
+
+  setCode         String?  @map("set_code")
+  cardSet         String?  @map("card_set")
+  cardNumber      String?  @map("card_number")
+  rarity          String?
+
+  domain          String?
+  cardType        String?  @map("card_type")
+  // JSON string: e.g. "[\"Unit\",\"Champion\"]"
+  cardTypeLabels  String?  @map("card_type_labels")
+  // JSON string: e.g. "[\"Attack\",\"Draw\"]"
+  tags            String?
+
+  energy Int?
+  power  Int?
+  might  Int?
+
+  abilityOriginal  String?  @map("ability_original")
+  abilityCorrected String?  @map("ability_corrected")
+  abilityEffective String?  @map("ability_effective")
+  hasErrata        Boolean  @default(false) @map("has_errata")
+
+  artist    String?
+  imageUrl  String?  @map("image_url")
+  sourceUrl String?  @map("source_url")
+
+  scrapedAt DateTime? @map("scraped_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt        @map("updated_at")
+
+  @@index([name])
+  @@index([cardCode])
+  @@index([cardSet])
+  @@index([cardType])
+  @@index([domain])
+  @@map("cards")
+}
+
+model CardErrata {
+  id          Int     @id @default(autoincrement())
+  errataCode  String? @unique @map("errata_code")
+  cardId      Int?    @map("card_id")
+
+  cardName    String  @map("card_name")
+  setCode     String? @map("set_code")
+  cardSet     String? @map("card_set")
+  cardNumber  String? @map("card_number")
+
+  original      String?
+  corrected     String
+  effectiveDate String?  @map("effective_date")
+  sourceUrl     String?  @map("source_url")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt        @map("updated_at")
+
+  @@index([errataCode])
+  @@index([cardName])
+  @@map("card_errata")
+}
