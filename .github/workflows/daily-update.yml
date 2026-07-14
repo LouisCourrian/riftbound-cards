@@ -8,6 +8,12 @@ on:
   schedule:
     - cron: '0 6 * * *'
   workflow_dispatch:
+    inputs:
+      force_publish:
+        description: 'Publish even when no changes were detected'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   update:
@@ -83,7 +89,11 @@ jobs:
           echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
           echo "missing=$MISSING" >> "$GITHUB_OUTPUT"
           echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
-          if [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ]; then
+          FORCE="${{ inputs.force_publish }}"
+          if [ "$FORCE" = "true" ]; then
+            echo "should_publish=true (forced via workflow_dispatch)"
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          elif [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ]; then
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
