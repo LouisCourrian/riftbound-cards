@@ -13,6 +13,10 @@
  * mode when its text ends with " Cards". Markers ([NEW TEXT] / [OLD TEXT])
  * are matched on element text regardless of tag.
  *
+ * Set-name recognition is auto-extended from the last gallery scrape
+ * (`data/raw/gallery-cards.raw.json`) so a newly-released set is picked up
+ * without any code change.
+ *
  * Output:
  *   data/raw/errata.raw.json — flat array of CardErrata rows,
  *   with `errataCode` populated as `<setLower>-<slug(cardName)>` for stable
@@ -29,19 +33,58 @@ const HUB_URL =
 
 const PROJECT_ROOT = process.cwd();
 const OUT_PATH = path.resolve(PROJECT_ROOT, 'data/raw/errata.raw.json');
+const GALLERY_RAW_PATH = path.resolve(
+  PROJECT_ROOT,
+  'data/raw/gallery-cards.raw.json',
+);
 
 /**
- * Recognize a set name from a title/section-header string. Handles both
- * "RIFTBOUND: ORIGINS CARD ERRATA" and "UNLEASHED ERRATA UPDATES" and
- * section headers like "Origins Cards" / "Spiritforged Cards".
+ * Set-name dictionary used to canonicalize the raw H1 / section-header text
+ * on the errata pages. Seeded with a hardcoded fallback so the scraper still
+ * works when the gallery hasn't been scraped yet, and *extended at runtime*
+ * with every unique `cardSet` found in the latest gallery scrape — so a
+ * newly-released set is auto-recognised without any code change.
+ *
+ * Populated in `main()` by `loadKnownSets()`.
  */
-const KNOWN_SETS: Record<string, string> = {
+let KNOWN_SETS: Record<string, string> = {
   ORIGINS: 'Origins',
   SPIRITFORGED: 'Spiritforged',
   UNLEASHED: 'Unleashed',
   VENDETTA: 'Vendetta',
   'PROVING GROUNDS': 'Proving Grounds',
 };
+
+/**
+ * Merge every unique `cardSet` from the last gallery scrape into
+ * `KNOWN_SETS`. Silently a no-op if the scrape file doesn't exist (e.g.
+ * first run before `scrape:gallery`).
+ */
+async function loadKnownSets(): Promise<void> {
+  try {
+    const buf = await fs.readFile(GALLERY_RAW_PATH, 'utf8');
+    const cards = JSON.parse(buf) as Array<{ cardSet?: string }>;
+    let added = 0;
+    for (const c of cards) {
+      if (!c.cardSet) continue;
+      const key = c.cardSet.toUpperCase().trim();
+      if (!(key in KNOWN_SETS)) {
+        KNOWN_SETS[key] = c.cardSet;
+        added++;
+      }
+    }
+    const total = Object.keys(KNOWN_SETS).length;
+    if (added > 0) {
+      console.log(
+        `[errata] Auto-learned ${added} new set name(s) from gallery scrape (${total} total).`,
+      );
+    }
+  } catch {
+    console.log(
+      '[errata] No gallery scrape found — falling back to the hardcoded set list.',
+    );
+  }
+}
 
 function normalizeSetKey(s: string): string {
   return s
@@ -58,7 +101,14 @@ function normalizeSetKey(s: string): string {
 function detectSet(fromText: string | null): string | null {
   if (!fromText) return null;
   const key = normalizeSetKey(fromText);
-  return KNOWN_SETS[key] ?? null;
+  if (KNOWN_SETS[key]) return KNOWN_SETS[key];
+  // Substring fallback — if the normalized text CONTAINS a known set name,
+  // use that. Covers "Rise of the Machines Cards" (section header) even
+  // when the exact uppercased form differs slightly.
+  for (const [ucKey, canonical] of Object.entries(KNOWN_SETS)) {
+    if (key.includes(ucKey)) return canonical;
+  }
+  return null;
 }
 
 /**
@@ -313,6 +363,12 @@ async function extractErrataFromPage(
 
 async function main(): Promise<void> {
   await fs.mkdir(path.dirname(OUT_PATH), { recursive: true });
+
+  // Extend the set dictionary with whatever the last gallery scrape saw.
+  // This makes "new set released" a fully automatic case — no code edit
+  // required as long as `scrape:gallery` ran first (which the `update`
+  // script guarantees).
+  await loadKnownSets();
 
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
