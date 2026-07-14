@@ -133,6 +133,30 @@ The script uploads `cards.json`, `cards.csv`, `card_errata.csv` and
 frontmatter Data Studio needs (license, tags, default `train` split pointing
 at `cards.csv`) and the legal notice.
 
+## Fully automated updates (GitHub Actions)
+
+[`.github/workflows/daily-update.yml`](../.github/workflows/daily-update.yml)
+runs the whole pipeline unattended:
+
+- **Cron**: every day at 06:00 UTC
+- **Manual trigger**: Actions tab → "Daily update" → **Run workflow**
+- Downloads the previous SQLite from the latest GitHub release so the seed
+  step can compute a real diff (new / changed / missing) instead of always
+  seeing everything as new.
+- Publishes both the GitHub release and the Hugging Face snapshot **only
+  when something changed** (skips quiet days entirely).
+- Fails safely if the scrape returns fewer than 500 cards — signal that
+  the site's DOM probably changed.
+
+Required repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `HF_TOKEN` | Write-scope Hugging Face token, used by `npm run publish:hf`. |
+| `GITHUB_TOKEN` | Provided automatically by Actions — used by `npm run release` to create the tag. |
+
+Set the HF token with `gh secret set HF_TOKEN`.
+
 ## Publishing a release
 
 Each snapshot is published to GitHub as a dated release. The version is

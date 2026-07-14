@@ -1,0 +1,129 @@
+name: Daily update
+
+# Runs every day at 06:00 UTC and can be triggered manually from the
+# Actions tab. When the scrape finds new / changed / missing cards, it
+# publishes a v<YYYY-MM-DD> GitHub release and mirrors the same files
+# to the Hugging Face dataset. Otherwise it stops early.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      # Required for `gh release create` (via `npm run release`).
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Pull the latest published SQLite so the seed can compute a real
+      # diff (new / changed / missing). Non-fatal on first run — if no
+      # release exists yet, we start from an empty DB.
+      - name: Download previous SQLite from latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p data
+          if gh release view --json tagName >/dev/null 2>&1; then
+            gh release download --pattern 'riftbound.db' --dir data/ || true
+          else
+            echo "No previous release — first run."
+          fi
+
+      - name: Copy .env.example → .env
+        run: cp .env.example .env
+
+      - name: Apply Prisma schema
+        run: npm run db:push
+
+      - name: Scrape gallery
+        run: npm run scrape:gallery
+
+      - name: Scrape errata
+        run: npm run scrape:errata
+
+      - name: Normalize
+        run: npm run normalize
+
+      - name: Validate
+        run: npm run validate
+
+      - name: Seed DB (incremental)
+        run: npm run db:seed
+
+      - name: Export
+        run: npm run export
+
+      # Decide whether the snapshot is worth publishing. `changes.json`
+      # is produced by the seed step above.
+      - name: Detect changes
+        id: changes
+        run: |
+          NEW=$(node -e "console.log(require('./data/normalized/changes.json').counts.new)")
+          CHANGED=$(node -e "console.log(require('./data/normalized/changes.json').counts.changed)")
+          MISSING=$(node -e "console.log(require('./data/normalized/changes.json').counts.missing)")
+          TOTAL=$(node -e "console.log(require('./data/normalized/changes.json').counts.total)")
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+          echo "missing=$MISSING" >> "$GITHUB_OUTPUT"
+          echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
+          if [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ]; then
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Guard against a broken scrape returning a tiny/empty set.
+      - name: Sanity check — refuse to publish if too few cards
+        if: steps.changes.outputs.should_publish == 'true'
+        run: |
+          TOTAL=${{ steps.changes.outputs.total }}
+          if [ "$TOTAL" -lt 500 ]; then
+            echo "Only $TOTAL cards scraped — refusing to publish. Site may have changed."
+            exit 1
+          fi
+
+      - name: Publish GitHub release
+        if: steps.changes.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # --force so a re-run of the workflow on the same day rebuilds
+        # today's release instead of failing on the pre-existing tag.
+        run: npm run release -- --force
+
+      - name: Publish to Hugging Face
+        if: steps.changes.outputs.should_publish == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: npm run publish:hf
+
+      - name: Workflow summary
+        if: always()
+        run: |
+          {
+            echo "### Run summary"
+            echo ""
+            echo "| Metric | Value |"
+            echo "| --- | --- |"
+            echo "| Total cards | ${{ steps.changes.outputs.total }} |"
+            echo "| New | ${{ steps.changes.outputs.new }} |"
+            echo "| Changed | ${{ steps.changes.outputs.changed }} |"
+            echo "| Missing | ${{ steps.changes.outputs.missing }} |"
+            echo "| Published | ${{ steps.changes.outputs.should_publish }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

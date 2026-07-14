@@ -17,6 +17,11 @@ normalizing the result into JSON, CSV and SQLite.
 
 ## Get the data
 
+Snapshots publish **automatically** every day at 06:00 UTC via a GitHub
+Actions workflow (see [`.github/workflows/daily-update.yml`](.github/workflows/daily-update.yml)).
+The workflow scrapes, diffs against the previous snapshot, and only
+publishes when something actually changed.
+
 Two mirrors, same content:
 
 - **Hugging Face** — [`Wysme/riftbound-cards`](https://huggingface.co/datasets/Wysme/riftbound-cards).
