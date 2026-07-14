@@ -17,17 +17,24 @@ normalizing the result into JSON, CSV and SQLite.
 
 ## Get the data
 
-Every release publishes the three canonical formats as GitHub release assets,
-tagged `v<YYYY-MM-DD>` so consumers can pin to a snapshot.
+Two mirrors, same content:
 
-- **[Latest release](../../releases/latest)** — always the freshest snapshot
-- **[All releases](../../releases)** — pin a specific date if you need
-  reproducibility
+- **Hugging Face** — [`Wysme/riftbound-cards`](https://huggingface.co/datasets/Wysme/riftbound-cards).
+  One-line load:
+  ```python
+  from datasets import load_dataset
+  ds = load_dataset("Wysme/riftbound-cards", split="train")
+  ```
+- **GitHub releases** — dated snapshots tagged `v<YYYY-MM-DD>`:
+  - [Latest release](../../releases/latest) — always the freshest snapshot
+  - [All releases](../../releases) — pin a specific date if you need
+    reproducibility
 
-Assets attached to every release:
+Assets attached to every release / uploaded to the HF mirror:
 
 - `cards.json` — full card corpus, arrays preserved as arrays
 - `cards.csv` — same, arrays serialized as JSON strings
+- `card_errata.csv` — merged errata (auto-scraped + manual overrides)
 - `riftbound.db` — Prisma-managed SQLite (cards + card_errata tables)
 
 ## What's in the box

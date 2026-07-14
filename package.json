@@ -25,12 +25,15 @@
     "export": "tsx src/export/export-json.ts && tsx src/export/export-csv.ts",
     "update": "npm run scrape:gallery && npm run scrape:errata && npm run normalize && npm run validate && npm run db:seed && npm run export",
     "release": "tsx scripts/release.ts",
+    "publish:hf": "tsx scripts/publish-hf.ts",
     "test": "vitest"
   },
   "dependencies": {
+    "@huggingface/hub": "^2.13.3",
     "@prisma/client": "^5.22.0",
     "csv-parse": "^5.5.6",
     "csv-stringify": "^6.5.1",
+    "dotenv": "^17.4.2",
     "playwright": "^1.48.2",
     "zod": "^3.23.8"
   },

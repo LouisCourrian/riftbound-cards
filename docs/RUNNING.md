@@ -104,6 +104,35 @@ Use that to fix any errata the scraper mis-attributes — for example the
 official "Leblanc, Deceiver" errata whose subtitle doesn't match any card
 currently in the gallery.
 
+## Mirroring to Hugging Face
+
+The same three formats are mirrored to
+<https://huggingface.co/datasets/Wysme/riftbound-cards> so they're loadable
+in one line from any Python notebook.
+
+```bash
+npm run publish:hf
+```
+
+Prerequisites:
+
+1. A write-scope token from <https://huggingface.co/settings/tokens>.
+2. Put it in `.env` (git-ignored):
+
+   ```
+   HF_TOKEN=hf_your_token_here
+   ```
+
+   In CI, expose it as a `HF_TOKEN` secret.
+
+3. If you're publishing to a different dataset than the default, override the
+   target: `HF_DATASET=your-user/your-dataset`.
+
+The script uploads `cards.json`, `cards.csv`, `card_errata.csv` and
+`riftbound.db`, plus a `README.md` dataset card that includes the YAML
+frontmatter Data Studio needs (license, tags, default `train` split pointing
+at `cards.csv`) and the legal notice.
+
 ## Publishing a release
 
 Each snapshot is published to GitHub as a dated release. The version is
