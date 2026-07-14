@@ -80,17 +80,23 @@ function readChanges(): {
   }
 }
 
+// Node ≥ 20 refuses to spawn `.cmd` files directly (CVE-2024-27980); passing
+// the bare `gh` name works because Node resolves it against PATH/PATHEXT and
+// launches the shim itself. Avoid `shell: true` — it disables arg escaping
+// on Windows, which mangles anything with spaces (like release titles).
 function ghExists(tag: string): boolean {
-  const res = spawnSync('gh', ['release', 'view', tag], {
-    encoding: 'utf8',
-    shell: true,
-  });
+  const res = spawnSync('gh', ['release', 'view', tag], { encoding: 'utf8' });
   return res.status === 0;
 }
 
 function ghRun(args: string[]): void {
-  console.log(`> gh ${args.join(' ')}`);
-  const res = spawnSync('gh', args, { stdio: 'inherit', shell: true });
+  const display = args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
+  console.log(`> gh ${display}`);
+  const res = spawnSync('gh', args, { stdio: 'inherit' });
+  if (res.error) {
+    console.error(`gh failed to launch: ${res.error.message}`);
+    process.exit(1);
+  }
   if (res.status !== 0) {
     console.error(`gh exited with status ${res.status}`);
     process.exit(res.status ?? 1);
