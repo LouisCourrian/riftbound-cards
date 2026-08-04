@@ -194,6 +194,11 @@ export async function parseModalToRawCard(
 
   const tags = splitTags(get('Tags'));
 
+  // The Domain panel renders one <div><img/><p>Name</p></div> per symbol
+  // printed in the card frame, so a bi-domain legend yields two <p>. Read
+  // them all — taking only the first silently drops half the identity.
+  const domains = splitDomains(get('Domain'));
+
   const power = parseInteger(first('Power'));
 
   const raw: RawGalleryCard = {
@@ -205,7 +210,8 @@ export async function parseModalToRawCard(
     cardSet: first('Card Set'),
     cardNumber,
     rarity: first('Rarity'),
-    domain: first('Domain'),
+    domain: domains[0],
+    domains: domains.length ? domains : undefined,
     cardType,
     cardTypeLabels: cardTypeLabels.length ? cardTypeLabels : undefined,
     tags: tags.length ? tags : undefined,
@@ -267,6 +273,25 @@ export function splitTags(values: string[]): string[] {
     for (const piece of v.split(',')) {
       const p = piece.trim();
       if (p) out.push(p);
+    }
+  }
+  return out;
+}
+
+/**
+ * Normalize the <p> texts under the "Domain" label into a flat, de-duplicated
+ * list, preserving frame order. Mirrors `splitTags` in tolerating a single
+ * comma-separated <p> in case the panel markup ever changes.
+ */
+export function splitDomains(values: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const v of values) {
+    for (const piece of v.split(',')) {
+      const p = piece.trim();
+      if (!p || seen.has(p)) continue;
+      seen.add(p);
+      out.push(p);
     }
   }
   return out;

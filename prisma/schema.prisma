@@ -33,7 +33,12 @@ model Card {
   cardNumber      String?  @map("card_number")
   rarity          String?
 
+  // A card can print several domain symbols in its frame (Core Rules
+  // §103.1.b.2) — legends are usually bi-domain. `domain` is the first
+  // symbol, kept as a plain string for backwards compatibility; `domains`
+  // is the authoritative full list as a JSON string, e.g. "[\"Fury\",\"Chaos\"]".
   domain          String?
+  domains         String?
   cardType        String?  @map("card_type")
   // JSON string: e.g. "[\"Unit\",\"Champion\"]"
   cardTypeLabels  String?  @map("card_type_labels")

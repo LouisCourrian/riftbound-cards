@@ -5,6 +5,9 @@
  *   - name is required
  *   - card_type is required
  *   - card_type_labels must contain card_type
+ *   - domains is non-empty and domain equals domains[0]
+ *   - at least one card in the corpus is multi-domain (guards against the
+ *     scraper truncating the frame's domain symbols to the first one)
  *   - energy is a number or null
  *   - might is a number or null
  *   - ability_effective must equal corrected ?? original
@@ -72,6 +75,23 @@ async function main(): Promise<void> {
         details: { cardType: c.cardType, cardTypeLabels: c.cardTypeLabels },
       });
     }
+    if (c.domain && (!c.domains || c.domains.length === 0)) {
+      issues.push({
+        rule: 'domains-required',
+        message: `card has domain "${c.domain}" but an empty domains list`,
+        cardCode: c.cardCode,
+        cardName: c.name,
+      });
+    }
+    if (c.domains && c.domains.length > 0 && c.domain !== c.domains[0]) {
+      issues.push({
+        rule: 'domain-is-first-of-domains',
+        message: `domain "${c.domain}" is not the first entry of domains`,
+        cardCode: c.cardCode,
+        cardName: c.name,
+        details: { domain: c.domain, domains: c.domains },
+      });
+    }
     if (c.energy !== null && c.energy !== undefined && typeof c.energy !== 'number') {
       issues.push({
         rule: 'energy-type',
@@ -104,6 +124,20 @@ async function main(): Promise<void> {
         },
       });
     }
+  }
+
+  // Riftbound prints multi-domain cards (legends are usually bi-domain). If
+  // the whole corpus is mono-domain the scraper is reading only the first
+  // symbol of the frame again — the exact regression this rule guards.
+  const multiDomain = cards.filter((c) => (c.domains?.length ?? 0) > 1);
+  if (cards.length > 0 && multiDomain.length === 0) {
+    issues.push({
+      rule: 'no-multi-domain-cards',
+      message:
+        'no card in the corpus has more than one domain — the gallery scrape ' +
+        'is likely truncating the frame\'s domain symbols',
+      details: { cardsChecked: cards.length },
+    });
   }
 
   // Duplicate card_code.

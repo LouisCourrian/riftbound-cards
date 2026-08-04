@@ -78,6 +78,7 @@ The primary card record looks like this (Sona, Harmonious from Vendetta):
   "cardNumber": "sp2-006",
   "rarity": "Epic",
   "domain": "Calm",
+  "domains": ["Calm"],
   "cardType": "Unit",
   "cardTypeLabels": ["Unit", "Champion"],
   "tags": ["Sona"],
@@ -95,6 +96,27 @@ The primary card record looks like this (Sona, Harmonious from Vendetta):
   "scrapedAt": "2026-07-14T16:41:33.245Z"
 }
 ```
+
+### Domains
+
+A card can print **more than one domain symbol** in its frame's upper-left
+corner (Core Rules §103.1.b.2) — legends are usually bi-domain. `domains` is
+the authoritative list, read straight off the card gallery panel:
+
+```json
+{
+  "cardCode": "ogn-251-298",
+  "name": "Loose Cannon",
+  "cardType": "Legend",
+  "domain": "Fury",
+  "domains": ["Fury", "Chaos"]
+}
+```
+
+`domain` is kept as a plain string equal to `domains[0]`, so consumers that
+read a single domain keep working. Anything that cares about a legend's full
+domain identity should read `domains`. In SQLite and in `cards.csv`, `domains`
+is a JSON string (`["Fury","Chaos"]`); in `cards.json` it's a real array.
 
 Note: **Power's rune-colour requirement always equals the card's `domain`**
 (that's the Riftbound rule), so no separate "power domain" field is stored.

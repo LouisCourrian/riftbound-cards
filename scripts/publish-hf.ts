@@ -153,7 +153,8 @@ Notable columns on \`cards\`:
 - \`card_type_labels\` — every label displayed under **Card Type** (\`["Unit","Champion"]\`); JSON string in the CSV, real array in the JSON
 - \`tags\` — creature type / faction tags; same shape as \`card_type_labels\`
 - \`energy\`, \`power\`, \`might\` — integers or null
-- \`domain\` — colour identity (\`Calm\`, \`Fury\`, \`Mind\`, \`Body\`, \`Chaos\`, \`Order\`, \`Fear\`)
+- \`domains\` — every domain symbol printed in the card frame; JSON string in the CSV/SQLite, real array in the JSON. Legends are usually bi-domain (\`["Fury","Chaos"]\`)
+- \`domain\` — first entry of \`domains\`, kept as a plain string for consumers that expect a single value (\`Calm\`, \`Fury\`, \`Mind\`, \`Body\`, \`Chaos\`, \`Order\`, \`Colorless\`)
 - \`ability_original\` — the printed text
 - \`ability_corrected\` — the errata replacement (null when none applies)
 - \`ability_effective\` — \`ability_corrected ?? ability_original\` (what you should treat as canonical)

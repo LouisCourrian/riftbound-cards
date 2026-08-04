@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     card_number: s(c.cardNumber),
     rarity: s(c.rarity),
     domain: s(c.domain),
+    domains: json(c.domains),
     card_type: s(c.cardType),
     card_type_labels: json(c.cardTypeLabels),
     tags: json(c.tags),

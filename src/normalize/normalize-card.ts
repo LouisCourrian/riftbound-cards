@@ -92,6 +92,14 @@ export function normalizeCard(raw: RawGalleryCard): NormalizedCard {
 
   const tags = cleanArray(raw.tags);
 
+  // A card can print several domain symbols. `domain` stays the first one so
+  // consumers reading it as a plain string keep working; `domains` carries the
+  // full list. Older raw scrapes predate `domains` — fall back to `domain`.
+  const domains =
+    cleanArray(raw.domains) ??
+    (cleanStr(raw.domain) ? [cleanStr(raw.domain)!] : undefined);
+  const domain = domains?.[0] ?? cleanStr(raw.domain);
+
   const abilityOriginal = normalizeAbility(raw.abilityOriginal);
 
   // Build the shape explicitly (no spread) so removed fields in older raw
@@ -106,7 +114,8 @@ export function normalizeCard(raw: RawGalleryCard): NormalizedCard {
     cardSet: cleanStr(raw.cardSet),
     cardNumber: cleanStr(raw.cardNumber),
     rarity: cleanStr(raw.rarity),
-    domain: cleanStr(raw.domain),
+    domain,
+    domains,
     cardType,
     cardTypeLabels,
     tags,

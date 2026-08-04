@@ -81,6 +81,36 @@ describe('normalizeCard', () => {
     expect(c.cardTypeLabels).toEqual(['Rune', 'Basic']);
   });
 
+  it('carries every domain of a bi-domain legend, domain = the first', () => {
+    const raw = base({
+      name: 'Loose Cannon',
+      cardType: 'Legend',
+      domain: 'Fury',
+      domains: ['Fury', 'Chaos'],
+    });
+    const c = normalizeCard(raw);
+    expect(c.domains).toEqual(['Fury', 'Chaos']);
+    expect(c.domain).toBe('Fury');
+  });
+
+  it('derives domain from domains when the two disagree', () => {
+    const raw = base({ name: 'X', domain: 'Order', domains: ['Chaos', 'Order'] });
+    expect(normalizeCard(raw).domain).toBe('Chaos');
+  });
+
+  it('backfills domains from a legacy raw scrape that only had domain', () => {
+    const raw = base({ name: 'Fury Rune', domain: 'Fury' });
+    const c = normalizeCard(raw);
+    expect(c.domains).toEqual(['Fury']);
+    expect(c.domain).toBe('Fury');
+  });
+
+  it('leaves both undefined when the card has no domain at all', () => {
+    const c = normalizeCard(base({ name: 'X' }));
+    expect(c.domains).toBeUndefined();
+    expect(c.domain).toBeUndefined();
+  });
+
   it('starts with hasErrata=false and abilityEffective=original', () => {
     const raw = base({ name: 'X', abilityOriginal: 'do a thing' });
     const c = normalizeCard(raw);

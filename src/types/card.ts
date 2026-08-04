@@ -27,7 +27,17 @@ export type RawGalleryCard = {
   cardNumber?: string;
   rarity?: string;
 
+  /**
+   * Primary domain — first entry of `domains`. Kept as a plain string so
+   * existing consumers that read a single domain keep working.
+   */
   domain?: string;
+  /**
+   * Every domain symbol printed in the card frame's upper-left corner
+   * (Core Rules §103.1.b.2 — a card can carry more than one). Legends are
+   * typically bi-domain, e.g. ["Fury","Chaos"].
+   */
+  domains?: string[];
   /** Primary card type — first entry of cardTypeLabels. */
   cardType?: string;
   /** Every label shown under "Card Type" (e.g. ["Unit","Champion"]). */
