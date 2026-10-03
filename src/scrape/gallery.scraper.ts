@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   await page.waitForTimeout(3000);
   await dismissCookies(page);
 
-  // Switch the Set filter to "All Sets" — the default only shows Vendetta.
+  // Switch the Set filter to "All Sets" — the default only shows the newest set.
   await selectAllSets(page);
 
   // Force all cards into the DOM by scrolling.
@@ -219,8 +219,12 @@ async function main(): Promise<void> {
 }
 
 /**
- * The gallery defaults to a single-set view (Vendetta). Click the "All Sets"
- * radio inside the Set accordion so the grid lists every set at once.
+ * The gallery defaults to a single-set view (the newest set). Click the
+ * "All Sets" radio inside the Set accordion so the grid lists every set at
+ * once.
+ *
+ * Any failure here is fatal: carrying on with the default set alone would
+ * hand the seed step a corpus where every other set looks "missing".
  */
 async function selectAllSets(page: Page): Promise<void> {
   // Some viewports collapse the filter panel behind a "Show Filters" button.
@@ -235,8 +239,7 @@ async function selectAllSets(page: Page): Promise<void> {
   // Open the "Set" accordion (idempotent — if already open we just skip).
   const trigger = page.locator('[data-testid="card-sets-trigger"]').first();
   if ((await trigger.count().catch(() => 0)) === 0) {
-    console.warn('Set filter not found — scraping the default set only.');
-    return;
+    throw new Error('Set filter not found — the gallery markup may have changed.');
   }
   const expanded = await trigger.getAttribute('aria-expanded').catch(() => 'false');
   if (expanded !== 'true') {
@@ -255,14 +258,12 @@ async function selectAllSets(page: Page): Promise<void> {
     .locator('[data-testid="card-sets-radio-group-item-all"]')
     .first();
   if ((await allSets.count().catch(() => 0)) === 0) {
-    console.warn('"All Sets" radio not found — scraping the default set only.');
-    return;
+    throw new Error('"All Sets" radio not found — the gallery markup may have changed.');
   }
   try {
-    await allSets.click({ timeout: 3000 });
+    await allSets.click({ timeout: 10_000 });
   } catch (err) {
-    console.warn(`Clicking "All Sets" failed: ${(err as Error).message}`);
-    return;
+    throw new Error(`Clicking "All Sets" failed: ${(err as Error).message}`);
   }
 
   // Wait for the grid to grow past the single-set baseline. "All Sets" adds
@@ -283,7 +284,9 @@ async function selectAllSets(page: Page): Promise<void> {
       { timeout: 15_000 },
     )
     .catch(() => {
-      console.warn('Grid did not visibly grow after selecting "All Sets".');
+      throw new Error(
+        `Grid did not grow after selecting "All Sets" (still ${beforeCount} cards).`,
+      );
     });
   await page.waitForTimeout(800);
   const afterCount = await page
@@ -298,13 +301,20 @@ async function selectAllSets(page: Page): Promise<void> {
 }
 
 async function dismissCookies(page: Page): Promise<void> {
+  // The Osano banner is pinned to the bottom of the viewport and can show up
+  // several seconds after load (slow CI runners). If it lands after we tried
+  // to dismiss it, it intercepts every click near the bottom edge — including
+  // "All Sets", the last radio of the Set filter. Hide it outright so a late
+  // banner can never swallow a click, then still decline when it's there.
+  await page
+    .addStyleTag({ content: '.osano-cm-window { display: none !important; }' })
+    .catch(() => {});
   const reject = page.locator('button.osano-cm-denyAll').first();
-  if ((await reject.count().catch(() => 0)) > 0) {
-    try {
-      await reject.click({ timeout: 3000 });
-      await page.waitForTimeout(500);
-    } catch {}
-  }
+  try {
+    await reject.waitFor({ state: 'attached', timeout: 10_000 });
+    await reject.evaluate((el) => (el as HTMLElement).click());
+    await page.waitForTimeout(500);
+  } catch {}
 }
 
 async function autoScroll(page: Page): Promise<void> {

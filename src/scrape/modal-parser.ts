@@ -184,12 +184,23 @@ export async function parseModalToRawCard(
   const { setCode, cardNumber } = splitCardCode(cardCode);
 
   // Prefer alt-derived ability text (preserves [S], [Burn 1], [NO TEXT]).
-  const abilityFromAlt = extractAbilityFromAlt(extracted.imageAlt);
+  const abilityFromAlt = extractAbilityFromAlt(
+    extracted.imageAlt,
+    extracted.fullName,
+  );
   const abilityFromDom = get('Ability').join('\n').trim() || null;
   const rawAbility = abilityFromAlt ?? abilityFromDom;
   const abilityOriginal = normalizeAbility(rawAbility);
 
-  const cardTypeLabels = get('Card Type');
+  const panelTypeLabels = get('Card Type');
+  const altTypes = extractCardTypesFromAlt(extracted.imageAlt);
+  const cardTypeLabels = resolveCardTypeLabels(panelTypeLabels, altTypes);
+  if (cardTypeLabels !== panelTypeLabels) {
+    console.warn(
+      `  ${opts.cardCode}: Card Type panel says ${JSON.stringify(panelTypeLabels)}, ` +
+        `image alt says ${JSON.stringify(altTypes)} — using the alt.`,
+    );
+  }
   const cardType = cardTypeLabels[0];
 
   const tags = splitTags(get('Tags'));
@@ -246,12 +257,71 @@ export function splitCardCode(code: string | undefined): {
  * The main image alt reads:
  *   "Riftbound <Type>: <FullName>. <Ability text with [S] etc. preserved>"
  * Extract the trailing ability.
+ *
+ * Card names can contain periods ("Dr. Mundo, Expert", "B.F. Sword"), so the
+ * first "." is not reliably the end of the name. When the full name is known
+ * we skip past it before cutting at the next period; the alt sometimes carries
+ * a subtitle the grid anchor lacks ("Dr. Mundo" vs "Dr. Mundo, Expert"), which
+ * that next-period cut also absorbs.
  */
-export function extractAbilityFromAlt(alt: string | null): string | null {
+export function extractAbilityFromAlt(
+  alt: string | null,
+  fullName?: string | null,
+): string | null {
   if (!alt) return null;
-  const m = /^Riftbound\s+[^:]+:\s*.+?\.\s*(.*)$/s.exec(alt);
-  const ability = m?.[1]?.trim();
+  let body = /^Riftbound\s+[^:]+:\s*(.*)$/s.exec(alt)?.[1];
+  if (body === undefined) return null;
+  const name = fullName?.trim();
+  if (name && body.startsWith(name)) body = body.slice(name.length);
+  const ability = /^.*?\.\s*(.*)$/s.exec(body)?.[1]?.trim();
   return ability && ability.length > 0 ? ability : null;
+}
+
+/** The primary card types an image alt can name (supertypes are panel-only). */
+const ALT_CARD_TYPES = new Set([
+  'Unit',
+  'Spell',
+  'Gear',
+  'Rune',
+  'Legend',
+  'Battlefield',
+]);
+
+/**
+ * "Riftbound Spell: Fanfare. …" → ["Spell"].
+ * "Riftbound Unit, Gear: Patched Porobot. …" → ["Unit", "Gear"].
+ * Anything that isn't a known primary type ("Riftbound None: XP Tracker",
+ * "Riftbound : Buff") yields [] so the panel stays authoritative.
+ */
+export function extractCardTypesFromAlt(alt: string | null): string[] {
+  if (!alt) return [];
+  const raw = /^Riftbound\s+([^:]+):/.exec(alt)?.[1] ?? '';
+  return raw
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => ALT_CARD_TYPES.has(t));
+}
+
+/**
+ * Pick the card type labels, cross-checking the "Card Type" panel against the
+ * type printed in the image alt.
+ *
+ * The panel is normally richer (["Unit","Champion"], ["Gear","Token"]) and is
+ * kept as-is whenever it agrees with the alt. But freshly released sets ship
+ * with panel rows that are empty or plainly wrong — Radiance launched with
+ * "Supernova" (Deal 10 to a unit. Draw 2.) listed as a Unit — while the alt
+ * carries the printed type. When the two disagree, trust the alt.
+ *
+ * Returns the `panel` array itself when it is kept, so callers can detect an
+ * override by identity.
+ */
+export function resolveCardTypeLabels(
+  panel: string[],
+  altTypes: string[],
+): string[] {
+  if (altTypes.length === 0) return panel;
+  if (altTypes.some((t) => panel.includes(t))) return panel;
+  return altTypes;
 }
 
 /** `[NO TEXT]` → null; empty → null; else the text as-is. */
