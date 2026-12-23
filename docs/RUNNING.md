@@ -148,6 +148,10 @@ card_code,field,expected,corrected,source_url,verified_on,note
   longer says that, the row is skipped and reported in `review-needed.json`
   as `correction-not-applied`: an upstream fix is never overwritten.
 - `source_url` is the image of that very printing. One row per printing.
+- When a corrected `ability` also has an official erratum that repeats the wrong
+  symbol, add the erratum to `card_errata.csv` too, with the printed symbol:
+  the erratum's text is the one in force. The Boss is the example: its erratum
+  article writes `[C]` even where it quotes the old text, which prints `[A]`.
 
 ## Fully automated updates (GitHub Actions)
 

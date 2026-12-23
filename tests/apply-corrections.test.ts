@@ -8,6 +8,8 @@ import {
   loadCorrections,
   type CardCorrection,
 } from '../src/manual/apply-corrections.js';
+import { loadErrataCsv, mergeErrata } from '../src/manual/load-errata.js';
+import { matchErrata } from '../src/normalize/match-errata.js';
 
 const mkCard = (partial: Partial<NormalizedCard>): NormalizedCard => ({
   name: 'X',
@@ -112,5 +114,34 @@ describe('loadCorrections', () => {
 
   it('treats a missing file as no corrections', async () => {
     expect(await loadCorrections(path.join(os.tmpdir(), 'no-such-corrections.csv'))).toEqual([]);
+  });
+});
+
+describe('a corrected symbol and an official erratum of the same card', () => {
+  it('keeps the printed symbol when the scraped erratum repeats the wrong one', async () => {
+    const printings = ['ogn-269-298', 'ogn-310-298', 'ogn-310-star-298'];
+    const gallery = 'you may pay [C] and exhaust me to spend its buff and recall it exhausted instead.';
+    const scraped = {
+      errataCode: 'origins-the-boss',
+      cardName: 'The Boss',
+      cardSet: 'Origins',
+      original: gallery,
+      corrected: 'you may pay [C], exhaust me, and spend its buff to heal it',
+    };
+    const { cards: corrected, reviews } = applyCorrections(
+      printings.map((cardCode) =>
+        mkCard({ name: 'The Boss', cardSet: 'Origins', cardCode, abilityOriginal: gallery }),
+      ),
+      (await loadCorrections()).filter((row) => printings.includes(row.card_code)),
+    );
+    expect(reviews).toEqual([]);
+
+    const { cards } = matchErrata(corrected, mergeErrata([scraped], await loadErrataCsv()));
+    for (const card of cards) {
+      expect(card.hasErrata).toBe(true);
+      expect(card.abilityOriginal).toContain('you may pay [A] and exhaust me');
+      expect(card.abilityEffective).toContain('you may pay [A], exhaust me, and spend its buff');
+      expect(card.abilityEffective).not.toContain('[C]');
+    }
   });
 });
