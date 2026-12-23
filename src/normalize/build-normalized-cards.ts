@@ -1,8 +1,8 @@
 /**
  * Step 7 — orchestrator.
  *
- * Reads the raw gallery scrape + the manual errata CSV, runs normalization
- * and errata matching, writes:
+ * Reads the raw gallery scrape + the manual CSVs, runs normalization, the
+ * hand-checked corrections and errata matching, writes:
  *   - data/normalized/cards.normalized.json
  *   - data/normalized/review-needed.json
  *   - data/normalized/card_errata.normalized.json
@@ -16,6 +16,7 @@ import type { ReviewEntry } from '../types/errata.js';
 import { normalizeCard } from './normalize-card.js';
 import { matchErrata } from './match-errata.js';
 import { loadAndPersistErrata } from '../manual/load-errata.js';
+import { applyCorrections, loadCorrections } from '../manual/apply-corrections.js';
 
 const PROJECT_ROOT = process.cwd();
 const RAW_PATH = path.resolve(PROJECT_ROOT, 'data/raw/gallery-cards.raw.json');
@@ -30,7 +31,14 @@ async function main(): Promise<void> {
   const raws = JSON.parse(rawBuf) as RawGalleryCard[];
   console.log(`Loaded ${raws.length} raw cards.`);
 
-  const normalized = raws.map(normalizeCard);
+  const corrections = await loadCorrections();
+  const { cards: normalized, reviews: correctionReviews } = applyCorrections(
+    raws.map(normalizeCard),
+    corrections,
+  );
+  console.log(
+    `Applied ${corrections.length - correctionReviews.length}/${corrections.length} hand-checked corrections.`,
+  );
   const errata = await loadAndPersistErrata();
   console.log(`Loaded ${errata.length} errata rows.`);
 
@@ -47,6 +55,7 @@ async function main(): Promise<void> {
   const allReviews = mergeReviews([
     ...scraperShotReviews,
     ...gapReviews,
+    ...correctionReviews,
     ...errataReviews,
   ]);
 

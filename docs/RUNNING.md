@@ -133,6 +133,22 @@ The script uploads `cards.json`, `cards.csv`, `card_errata.csv` and
 frontmatter Data Studio needs (license, tags, default `train` split pointing
 at `cards.csv`) and the legal notice.
 
+## Hand-checked corrections
+
+`data/manual/card_corrections.csv` fixes gallery data that contradicts the
+printed card. It is not for rewordings: those go in `card_errata.csv`. Header:
+
+```
+card_code,field,expected,corrected,source_url,verified_on,note
+```
+
+- `field` is `energy` (a number), `tags` (a `;`-separated list) or `ability`
+  (a fragment of the text, which must occur exactly once).
+- `expected` is the wrong value the gallery holds today. When the gallery no
+  longer says that, the row is skipped and reported in `review-needed.json`
+  as `correction-not-applied`: an upstream fix is never overwritten.
+- `source_url` is the image of that very printing. One row per printing.
+
 ## Fully automated updates (GitHub Actions)
 
 [`.github/workflows/daily-update.yml`](../.github/workflows/daily-update.yml)
@@ -190,7 +206,8 @@ data/
 │  ├─ errata.raw.json              # output of scrape:errata
 │  └─ network-report.json          # summary from `discover`
 ├─ manual/
-│  └─ card_errata.csv              # you edit this; git-tracked
+│  ├─ card_errata.csv              # you edit this; git-tracked
+│  └─ card_corrections.csv         # gallery values the printed card contradicts; git-tracked
 ├─ normalized/
 │  ├─ cards.normalized.json        # normalised cards + errata applied
 │  ├─ card_errata.normalized.json  # merged errata (scraped + manual)

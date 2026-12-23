@@ -53,6 +53,10 @@ Assets attached to every release / uploaded to the HF mirror:
   errata) are kept side by side.
 - **Manual override layer** — a hand-editable `card_errata.csv` always beats
   the auto-scraped errata, so you can fix any edge case without editing code.
+- **Hand-checked corrections** — where the gallery's data contradicts the
+  printed card (an Energy cost, a tag, a symbol), `card_corrections.csv`
+  restores the printed value, with a link to the card image. A correction
+  stops applying as soon as the gallery's value changes.
 - **Full-resolution artwork URLs** — the CDN's resize query string is stripped
   so you get the original 744×1039 image.
 - **Incremental updates** — one command re-scrapes, diffs against the current
@@ -166,4 +170,7 @@ npm run update
 - Errata mismatch? Add or override the row in
   [`data/manual/card_errata.csv`](data/manual/card_errata.csv) and open a
   PR — the manual CSV always beats the auto-scraper.
+- Gallery value that contradicts the printed card? Add a row to
+  [`data/manual/card_corrections.csv`](data/manual/card_corrections.csv), with
+  the link to the card image that proves it.
 - New Riftbound set released? Just run `npm run update`.

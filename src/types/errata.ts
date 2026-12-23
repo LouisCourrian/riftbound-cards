@@ -31,6 +31,7 @@ export type ReviewReason =
   | 'errata-multiple-card-matches'
   | 'card-multiple-errata-matches'
   | 'errata-original-mismatch'
+  | 'correction-not-applied'
   | 'card-missing-card-code'
   | 'card-missing-image'
   | 'card-missing-card-type'
