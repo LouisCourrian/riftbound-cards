@@ -20,11 +20,14 @@ data/raw/gallery-cards.raw.json
 data/raw/gallery-extra-copies.json
 data/raw/errata.raw.json
 data/raw/network-report.json
+data/raw/promo-catalog.raw.json
 data/normalized/cards.normalized.json
 data/normalized/card_errata.normalized.json
 data/normalized/review-needed.json
 data/normalized/validation-report.json
 data/normalized/changes.json
+data/normalized/promo-changes.json
+data/normalized/promo-review-needed.json
 data/exports/
 data/release-notes-*.md
 

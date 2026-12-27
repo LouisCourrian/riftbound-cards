@@ -41,6 +41,8 @@ Assets attached to every release / uploaded to the HF mirror:
 - `cards.csv` — same, arrays serialized as JSON strings
 - `card_errata.csv` — merged errata (auto-scraped + manual overrides)
 - `riftbound.db` — Prisma-managed SQLite (cards + card_errata tables)
+- `promos.json` / `promos.csv` — printings the gallery does not show, see
+  [Promos](#promos)
 
 ## What's in the box
 
@@ -59,6 +61,10 @@ Assets attached to every release / uploaded to the HF mirror:
   stops applying as soon as the gallery's value changes.
 - **Full-resolution artwork URLs** — the CDN's resize query string is stripped
   so you get the original 744×1039 image.
+- **Promos** — about 400 printings the gallery leaves out (event and judge
+  promos, bundle cards, oversized cards, double-sided tokens), each linked to
+  its gallery card. Kept in their own files: `cards.json` stays an exact mirror
+  of the gallery.
 - **Incremental updates** — one command re-scrapes, diffs against the current
   database, inserts new cards, updates changed ones, and flags anything that
   disappeared from the gallery. `updated_at` only moves when something
@@ -126,6 +132,42 @@ Note: **Power's rune-colour requirement always equals the card's `domain`**
 (that's the Riftbound rule), so no separate "power domain" field is stored.
 Bicolour variants can be paid with either matching rune.
 
+### Promos
+
+`promos.json` lists the printings the Card Gallery does not show:
+
+```json
+{
+  "promoCode": "tcg-659765",
+  "tcgplayerId": 659765,
+  "name": "Ahri, Alluring",
+  "category": "promo",
+  "series": "Riftbound Promotional Cards",
+  "seriesCode": "PR",
+  "cardNumber": "066/298",
+  "variants": ["Launch Exclusive"],
+  "rarity": "Promo",
+  "cardType": "Unit",
+  "cardTypeLabels": ["Unit", "Champion"],
+  "finishes": ["Foil"],
+  "baseCardCode": "ogn-066-298",
+  "sourceUrl": "https://www.tcgplayer.com/product/659765"
+}
+```
+
+- `baseCardCode` is the `cardCode` of the gallery card it reprints. Rules text,
+  cost, domains and official artwork are read there. It is `null` for a few
+  double-sided tokens the gallery has no card for.
+- `category` is `promo`, `organized-play`, `judge`, `bundle`, or `unlisted` for
+  a printing that belongs to a regular set but is absent from the gallery.
+- `finishes` is a subset of `["Normal", "Foil"]`, empty when unknown.
+- `promos.csv` holds the same rows, arrays as JSON strings.
+
+The list comes from TCGplayer's product catalogue, read through the open daily
+mirror [TCGCSV](https://tcgcsv.com) (thank you!). It is a shop's catalogue, not
+an official source: expect an occasional typo in a number. Prices and product
+photos are left out on purpose.
+
 ## Running the pipeline
 
 Setup, individual commands, `npm run update`, errata sources and the manual
@@ -145,6 +187,7 @@ npm run update
   errata pages).
 - `src/normalize/` — normalisation + errata matching.
 - `src/manual/` — manual errata CSV loader and merger.
+- `src/promos/` — promo catalogue download and matching.
 - `src/db/` — Prisma client and incremental seeder.
 - `src/export/` — JSON and CSV writers.
 - `src/validate/` — post-normalize sanity checks.
@@ -162,6 +205,9 @@ npm run update
   © Riot Games. Redistributed here under Riot's "Legal Jibber Jabber"
   fan-content policy for non-commercial community use. See the disclaimer
   at the top of this file.
+
+- **Promo list**: facts taken from TCGplayer's catalogue through
+  [TCGCSV](https://tcgcsv.com). Not affiliated with TCGplayer.
 
 ## Contributing
 

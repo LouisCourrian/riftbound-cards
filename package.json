@@ -23,7 +23,10 @@
     "db:push": "prisma db push",
     "db:seed": "tsx src/db/seed.ts",
     "export": "tsx src/export/export-json.ts && tsx src/export/export-csv.ts",
-    "update": "npm run scrape:gallery && npm run scrape:errata && npm run normalize && npm run validate && npm run db:seed && npm run export",
+    "fetch:promos": "tsx src/promos/fetch-catalog.ts",
+    "build:promos": "tsx src/promos/build-promos.ts",
+    "promos": "npm run fetch:promos && npm run build:promos",
+    "update": "npm run scrape:gallery && npm run scrape:errata && npm run normalize && npm run validate && npm run db:seed && npm run export && npm run promos",
     "release": "tsx scripts/release.ts",
     "publish:hf": "tsx scripts/publish-hf.ts",
     "test": "vitest"
