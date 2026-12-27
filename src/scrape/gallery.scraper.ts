@@ -11,6 +11,7 @@ import { chromium, type Page } from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseModalToRawCard } from './modal-parser.js';
+import { extraCopies } from '../normalize/restore-hidden-cards.js';
 import type { RawGalleryCard } from '../types/card.js';
 import type { ReviewEntry } from '../types/errata.js';
 
@@ -19,6 +20,8 @@ const GALLERY_URL =
 
 const PROJECT_ROOT = process.cwd();
 const OUT_PATH = path.resolve(PROJECT_ROOT, 'data/raw/gallery-cards.raw.json');
+/** Codes the gallery lists more than once: each hides another card. */
+const EXTRA_PATH = path.resolve(PROJECT_ROOT, 'data/raw/gallery-extra-copies.json');
 const REVIEW_PATH = path.resolve(PROJECT_ROOT, 'data/normalized/review-needed.json');
 const SCREENSHOTS_DIR = path.resolve(PROJECT_ROOT, 'data/raw/screenshots');
 
@@ -119,6 +122,13 @@ async function main(): Promise<void> {
   }
   const uniqueLinks = Array.from(dedup.values());
   console.log(`Discovered ${uniqueLinks.length} unique card codes.`);
+  const extra = extraCopies(links.map((l) => l.code).filter(Boolean));
+  await fs.writeFile(EXTRA_PATH, JSON.stringify(extra, null, 2), 'utf8');
+  if (Object.keys(extra).length > 0) {
+    console.warn(
+      `The gallery lists cards more than once, others are hidden: ${Object.keys(extra).join(', ')}`,
+    );
+  }
 
   const cards: RawGalleryCard[] = [];
   const reviews: ReviewEntry[] = [];

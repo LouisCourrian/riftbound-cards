@@ -13,9 +13,11 @@ Thumbs.db
 # Local database and scraper outputs
 data/riftbound.db
 data/riftbound.db-journal
+data/previous/
 data/raw/network/
 data/raw/screenshots/
 data/raw/gallery-cards.raw.json
+data/raw/gallery-extra-copies.json
 data/raw/errata.raw.json
 data/raw/network-report.json
 data/normalized/cards.normalized.json

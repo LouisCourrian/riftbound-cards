@@ -35,7 +35,9 @@ export type ReviewReason =
   | 'card-missing-card-code'
   | 'card-missing-image'
   | 'card-missing-card-type'
-  | 'card-missing-card-set';
+  | 'card-missing-card-set'
+  | 'card-restored'
+  | 'card-hidden-by-duplicate';
 
 export type ReviewEntry = {
   reason: ReviewReason;
