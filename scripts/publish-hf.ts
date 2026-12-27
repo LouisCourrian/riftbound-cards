@@ -7,6 +7,7 @@
  *   - cards.csv           — same, arrays serialized as JSON strings
  *   - card_errata.csv     — merged errata list
  *   - riftbound.db        — Prisma-managed SQLite
+ *   - promos.json / .csv  — printings outside the gallery, when built
  *   - README.md           — HF dataset card (auto-generated) with YAML
  *                           frontmatter so Data Studio picks up the license,
  *                           tags, and the default split path.
@@ -31,6 +32,12 @@ const ASSETS: Array<{ local: string; remote: string }> = [
   { local: 'data/riftbound.db', remote: 'riftbound.db' },
 ];
 
+/** Built from a second source: the snapshot goes out without them if it failed. */
+const PROMO_ASSETS: typeof ASSETS = [
+  { local: 'data/exports/promos.json', remote: 'promos.json' },
+  { local: 'data/exports/promos.csv', remote: 'promos.csv' },
+];
+
 function today(): string {
   const now = new Date();
   const y = now.getUTCFullYear();
@@ -44,6 +51,14 @@ function humanSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+const PROMO_CONFIG = `  - config_name: promos
+    data_files:
+      - split: train
+        path: promos.csv
+`;
+const PROMO_FILES = `| \`promos.csv\` / \`promos.json\` | Printings the gallery does not show: event and judge promos, bundle cards, oversized cards, double-sided tokens. \`base_card_code\` links each to its row in \`cards.csv\`. Listed from TCGplayer's catalogue through [TCGCSV](https://tcgcsv.com). |
+`;
 
 type Counts = {
   total: number;
@@ -65,7 +80,11 @@ function readCounts(): Counts | null {
   }
 }
 
-function buildDatasetCard(date: string, counts: Counts | null): string {
+function buildDatasetCard(
+  date: string,
+  counts: Counts | null,
+  withPromos: boolean,
+): string {
   const y = date.slice(0, 4);
   return `---
 license: other
@@ -92,7 +111,7 @@ configs:
     data_files:
       - split: train
         path: card_errata.csv
----
+${withPromos ? PROMO_CONFIG : ''}---
 
 # Riftbound TCG Card Database
 
@@ -115,7 +134,7 @@ mirrors them here.
 | \`cards.json\` | Same corpus, with arrays as real arrays. |
 | \`card_errata.csv\` | Merged errata (auto-scraped + manual overrides). |
 | \`riftbound.db\` | Prisma-managed SQLite with a \`cards\` and a \`card_errata\` table. |
-
+${withPromos ? PROMO_FILES : ''}
 ## Quick start
 
 Load the primary card list with the \`datasets\` library:
@@ -207,8 +226,14 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const promos = PROMO_ASSETS.filter((a) =>
+    fs.existsSync(path.resolve(PROJECT_ROOT, a.local)),
+  );
+  const withPromos = promos.length === PROMO_ASSETS.length;
+  const assets = withPromos ? [...ASSETS, ...promos] : ASSETS;
+
   // Verify all assets exist first — better to fail fast than half-upload.
-  for (const a of ASSETS) {
+  for (const a of assets) {
     const full = path.resolve(PROJECT_ROOT, a.local);
     if (!fs.existsSync(full)) {
       console.error(
@@ -220,11 +245,11 @@ async function main(): Promise<void> {
 
   const date = today();
   const counts = readCounts();
-  const card = buildDatasetCard(date, counts);
+  const card = buildDatasetCard(date, counts, withPromos);
 
   // Assemble upload payload. `@huggingface/hub` expects Blob content.
   const files: Array<{ path: string; content: Blob }> = [];
-  for (const a of ASSETS) {
+  for (const a of assets) {
     const full = path.resolve(PROJECT_ROOT, a.local);
     const bytes = fs.readFileSync(full);
     console.log(

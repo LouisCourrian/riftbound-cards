@@ -1,5 +1,5 @@
 /**
- * Publish a dated GitHub release with the three canonical data assets.
+ * Publish a dated GitHub release with the canonical data assets.
  *
  * Version scheme: `v<YYYY-MM-DD>` (UTC), one release per day. If a release
  * with that tag already exists, the run fails so we don't accidentally
@@ -9,6 +9,7 @@
  *   - data/exports/cards.json
  *   - data/exports/cards.csv
  *   - data/riftbound.db
+ *   - data/exports/promos.json and promos.csv, when they were built
  *
  * Release notes are auto-generated from `data/normalized/changes.json`
  * (produced by the last `db:seed`) so consumers see the delta since the
@@ -21,6 +22,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { PromoChanges } from '../src/promos/match-promos.js';
 
 const PROJECT_ROOT = process.cwd();
 const FORCE = process.argv.includes('--force');
@@ -30,6 +32,9 @@ const ASSETS = [
   'data/exports/cards.csv',
   'data/riftbound.db',
 ];
+
+/** Built from a second source: a release goes out without them if it failed. */
+const PROMO_ASSETS = ['data/exports/promos.json', 'data/exports/promos.csv'];
 
 function today(): string {
   const now = new Date();
@@ -82,6 +87,33 @@ function readChanges(): {
   }
 }
 
+function readPromoChanges(): PromoChanges | null {
+  const file = path.resolve(PROJECT_ROOT, 'data/normalized/promo-changes.json');
+  if (!fs.existsSync(file)) return null;
+  return JSON.parse(fs.readFileSync(file, 'utf8')) as PromoChanges;
+}
+
+function promoNotes(changes: PromoChanges): string[] {
+  const c = changes.counts;
+  const lines = [
+    '## Promos and other printings outside the gallery',
+    '',
+    `- **Total**: ${c.total}`,
+    `- **New**: ${c.new}`,
+    `- **Changed**: ${c.changed}`,
+    `- **Missing**: ${c.missing}`,
+    '',
+  ];
+  for (const p of changes.new.slice(0, 25)) {
+    lines.push(`- \`${p.promoCode}\` — ${p.name}`);
+  }
+  if (changes.new.length > 25) {
+    lines.push(`- …and ${changes.new.length - 25} more.`);
+  }
+  if (changes.new.length > 0) lines.push('');
+  return lines;
+}
+
 // Node ≥ 20 refuses to spawn `.cmd` files directly (CVE-2024-27980); passing
 // the bare `gh` name works because Node resolves it against PATH/PATHEXT and
 // launches the shim itself. Avoid `shell: true` — it disables arg escaping
@@ -108,6 +140,7 @@ function ghRun(args: string[]): void {
 function buildNotes(
   version: string,
   changes: ReturnType<typeof readChanges>,
+  assets: string[],
 ): string {
   const lines: string[] = [];
   lines.push(`# Riftbound cards ${version}`);
@@ -174,9 +207,12 @@ function buildNotes(
     lines.push('');
   }
 
+  const promoChanges = readPromoChanges();
+  if (promoChanges) lines.push(...promoNotes(promoChanges));
+
   lines.push('## Assets');
   lines.push('');
-  for (const rel of ASSETS) {
+  for (const rel of assets) {
     const size = humanSize(fs.statSync(path.resolve(PROJECT_ROOT, rel)).size);
     lines.push(`- \`${path.basename(rel)}\` — ${size}`);
   }
@@ -205,7 +241,11 @@ function main(): void {
   const tag = `v${date}`;
   const title = `Riftbound cards ${date}`;
 
-  const assetPaths = ASSETS.map(ensureExists);
+  const assets = [
+    ...ASSETS,
+    ...PROMO_ASSETS.filter((rel) => fs.existsSync(path.resolve(PROJECT_ROOT, rel))),
+  ];
+  const assetPaths = assets.map(ensureExists);
 
   if (ghExists(tag)) {
     if (!FORCE) {
@@ -219,7 +259,7 @@ function main(): void {
   }
 
   const changes = readChanges();
-  const notes = buildNotes(tag, changes);
+  const notes = buildNotes(tag, changes, assets);
   const notesFile = path.resolve(PROJECT_ROOT, `data/release-notes-${tag}.md`);
   fs.writeFileSync(notesFile, notes, 'utf8');
   console.log(
