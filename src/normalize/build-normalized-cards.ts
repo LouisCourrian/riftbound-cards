@@ -1,8 +1,9 @@
 /**
  * Step 7 — orchestrator.
  *
- * Reads the raw gallery scrape + the manual CSVs, runs normalization, the
- * hand-checked corrections and errata matching, writes:
+ * Reads the raw gallery scrape + the manual CSVs, puts back the cards the
+ * gallery hid behind a duplicate, runs normalization, the hand-checked
+ * corrections and errata matching, writes:
  *   - data/normalized/cards.normalized.json
  *   - data/normalized/review-needed.json
  *   - data/normalized/card_errata.normalized.json
@@ -15,11 +16,14 @@ import type { RawGalleryCard, NormalizedCard } from '../types/card.js';
 import type { ReviewEntry } from '../types/errata.js';
 import { normalizeCard } from './normalize-card.js';
 import { matchErrata } from './match-errata.js';
+import { restoreHiddenCards } from './restore-hidden-cards.js';
+import { readKnownCards } from '../db/read-cards.js';
 import { loadAndPersistErrata } from '../manual/load-errata.js';
 import { applyCorrections, loadCorrections } from '../manual/apply-corrections.js';
 
 const PROJECT_ROOT = process.cwd();
 const RAW_PATH = path.resolve(PROJECT_ROOT, 'data/raw/gallery-cards.raw.json');
+const EXTRA_PATH = path.resolve(PROJECT_ROOT, 'data/raw/gallery-extra-copies.json');
 const OUT_CARDS = path.resolve(
   PROJECT_ROOT,
   'data/normalized/cards.normalized.json',
@@ -28,8 +32,15 @@ const OUT_REVIEW = path.resolve(PROJECT_ROOT, 'data/normalized/review-needed.jso
 
 async function main(): Promise<void> {
   const rawBuf = await fs.readFile(RAW_PATH, 'utf8').catch(() => '[]');
-  const raws = JSON.parse(rawBuf) as RawGalleryCard[];
-  console.log(`Loaded ${raws.length} raw cards.`);
+  const scraped = JSON.parse(rawBuf) as RawGalleryCard[];
+  console.log(`Loaded ${scraped.length} raw cards.`);
+
+  const extra = await readExtraCopies();
+  const { cards: raws, reviews: hiddenReviews } =
+    Object.keys(extra).length > 0
+      ? restoreHiddenCards(scraped, extra, await readKnownCards())
+      : { cards: scraped, reviews: [] };
+  for (const r of hiddenReviews) console.warn(r.message);
 
   const corrections = await loadCorrections();
   const { cards: normalized, reviews: correctionReviews } = applyCorrections(
@@ -54,6 +65,7 @@ async function main(): Promise<void> {
 
   const allReviews = mergeReviews([
     ...scraperShotReviews,
+    ...hiddenReviews,
     ...gapReviews,
     ...correctionReviews,
     ...errataReviews,
@@ -114,6 +126,16 @@ function collectGapReviews(cards: NormalizedCard[]): ReviewEntry[] {
     }
   }
   return entries;
+}
+
+/** Written by the scraper. Absent when the raw file comes from an older one. */
+async function readExtraCopies(): Promise<Record<string, number>> {
+  try {
+    return JSON.parse(await fs.readFile(EXTRA_PATH, 'utf8')) as Record<string, number>;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw err;
+  }
 }
 
 async function readExistingReviews(): Promise<ReviewEntry[]> {
