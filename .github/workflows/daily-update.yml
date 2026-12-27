@@ -1,7 +1,7 @@
 name: Daily update
 
 # Runs every day at 06:00 UTC and can be triggered manually from the
-# Actions tab. When the scrape finds new / changed / missing cards, it
+# Actions tab. When it finds new / changed / missing cards or promos, it
 # publishes a v<YYYY-MM-DD> GitHub release and mirrors the same files
 # to the Hugging Face dataset. Otherwise it stops early.
 on:
@@ -51,6 +51,9 @@ jobs:
             # What people have today: a card that comes back must be published,
             # even though the DB never lost it.
             gh release download --pattern 'cards.json' --dir data/previous/ || true
+            # Yesterday's promos: what today's list is compared with, and what
+            # is published again if the promo catalogue is down.
+            gh release download --pattern 'promos.*' --dir data/exports/ || true
           else
             echo "No previous release — first run."
           fi
@@ -79,6 +82,13 @@ jobs:
       - name: Export
         run: npm run export
 
+      # Promos come from another source than the gallery. When it is down, the
+      # step shows as failed but the official cards still go out, with the
+      # previous promo files.
+      - name: Build promos
+        continue-on-error: true
+        run: npm run promos
+
       # Decide whether the snapshot is worth publishing. `changes.json`
       # is produced by the seed step above.
       - name: Detect changes
@@ -90,6 +100,12 @@ jobs:
           TOTAL=$(node -e "console.log(require('./data/normalized/changes.json').counts.total)")
           RETURNED=$(node -e "console.log(require('./data/normalized/changes.json').counts.returned)")
           echo "returned=$RETURNED" >> "$GITHUB_OUTPUT"
+          # Absent when the promo step failed: nothing new to publish then.
+          PROMOS=$(node -e "
+            const fs = require('fs'), file = './data/normalized/promo-changes.json';
+            const c = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)).counts : { new: 0, changed: 0, missing: 0 };
+            console.log(c.new + c.changed + c.missing)")
+          echo "promos=$PROMOS" >> "$GITHUB_OUTPUT"
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
           echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
           echo "missing=$MISSING" >> "$GITHUB_OUTPUT"
@@ -98,7 +114,7 @@ jobs:
           if [ "$FORCE" = "true" ]; then
             echo "should_publish=true (forced via workflow_dispatch)"
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
-          elif [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ] && [ "$RETURNED" = "0" ]; then
+          elif [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ] && [ "$RETURNED" = "0" ] && [ "$PROMOS" = "0" ]; then
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
@@ -141,5 +157,6 @@ jobs:
             echo "| Changed | ${{ steps.changes.outputs.changed }} |"
             echo "| Missing | ${{ steps.changes.outputs.missing }} |"
             echo "| Returned | ${{ steps.changes.outputs.returned }} |"
+            echo "| Promo changes | ${{ steps.changes.outputs.promos }} |"
             echo "| Published | ${{ steps.changes.outputs.should_publish }} |"
           } >> "$GITHUB_STEP_SUMMARY"
