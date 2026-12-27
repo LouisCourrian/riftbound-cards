@@ -48,6 +48,9 @@ jobs:
           mkdir -p data
           if gh release view --json tagName >/dev/null 2>&1; then
             gh release download --pattern 'riftbound.db' --dir data/ || true
+            # What people have today: a card that comes back must be published,
+            # even though the DB never lost it.
+            gh release download --pattern 'cards.json' --dir data/previous/ || true
           else
             echo "No previous release — first run."
           fi
@@ -85,6 +88,8 @@ jobs:
           CHANGED=$(node -e "console.log(require('./data/normalized/changes.json').counts.changed)")
           MISSING=$(node -e "console.log(require('./data/normalized/changes.json').counts.missing)")
           TOTAL=$(node -e "console.log(require('./data/normalized/changes.json').counts.total)")
+          RETURNED=$(node -e "console.log(require('./data/normalized/changes.json').counts.returned)")
+          echo "returned=$RETURNED" >> "$GITHUB_OUTPUT"
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
           echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
           echo "missing=$MISSING" >> "$GITHUB_OUTPUT"
@@ -93,7 +98,7 @@ jobs:
           if [ "$FORCE" = "true" ]; then
             echo "should_publish=true (forced via workflow_dispatch)"
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
-          elif [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ]; then
+          elif [ "$NEW" = "0" ] && [ "$CHANGED" = "0" ] && [ "$MISSING" = "0" ] && [ "$RETURNED" = "0" ]; then
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
@@ -135,5 +140,6 @@ jobs:
             echo "| New | ${{ steps.changes.outputs.new }} |"
             echo "| Changed | ${{ steps.changes.outputs.changed }} |"
             echo "| Missing | ${{ steps.changes.outputs.missing }} |"
+            echo "| Returned | ${{ steps.changes.outputs.returned }} |"
             echo "| Published | ${{ steps.changes.outputs.should_publish }} |"
           } >> "$GITHUB_STEP_SUMMARY"
