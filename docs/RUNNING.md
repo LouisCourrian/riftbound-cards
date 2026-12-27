@@ -82,6 +82,15 @@ Full per-field diff lands in `data/normalized/changes.json`. If a card that
 was in the DB isn't in the latest scrape (say a set was rotated), it's
 **flagged, not deleted** — you decide what to do.
 
+### Cards the gallery hides behind a duplicate
+
+The gallery sometimes lists a card twice and skips another one of the same
+name (the four Jax cards, for days in December 2026). The scraper writes the
+duplicates to `data/raw/gallery-extra-copies.json`, and `normalize` puts the
+skipped card back from the database, as last seen. `review-needed.json` then
+says `card-restored`, or `card-hidden-by-duplicate` when it cannot tell which
+card was skipped. A card that disappears without a duplicate stays missing.
+
 If you edit `prisma/schema.prisma`, run `npm run db:push` before `npm run
 db:seed` (or before `npm run update`).
 
@@ -164,7 +173,8 @@ runs the whole pipeline unattended:
   step can compute a real diff (new / changed / missing) instead of always
   seeing everything as new.
 - Publishes both the GitHub release and the Hugging Face snapshot **only
-  when something changed** (skips quiet days entirely).
+  when something changed** (skips quiet days entirely). A card that the last
+  release lacked and that is back counts as a change (`returned`).
 - Fails safely if the scrape returns fewer than 500 cards — signal that
   the site's DOM probably changed.
 
@@ -192,7 +202,7 @@ The `release` script:
 - picks today's date as the tag,
 - refuses to run if that tag already exists (pass `--force` to replace),
 - auto-generates release notes from `data/normalized/changes.json`
-  (delta since the previous seed — new / changed / missing cards),
+  (delta since the previous seed — new / changed / missing / returned cards),
 - calls `gh release create` with the three assets attached.
 
 Prerequisites: the [GitHub CLI](https://cli.github.com/) installed and
@@ -207,6 +217,7 @@ data/
 │  ├─ network/                     # every JSON captured by `discover`
 │  ├─ screenshots/                 # only populated when a modal fails to parse
 │  ├─ gallery-cards.raw.json       # output of scrape:gallery
+│  ├─ gallery-extra-copies.json    # cards the gallery listed more than once
 │  ├─ errata.raw.json              # output of scrape:errata
 │  └─ network-report.json          # summary from `discover`
 ├─ manual/

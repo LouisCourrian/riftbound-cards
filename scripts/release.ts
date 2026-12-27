@@ -64,10 +64,12 @@ function readChanges(): {
     changed: number;
     unchanged: number;
     missing: number;
+    returned: number;
   };
   new?: Array<{ cardCode: string | null; name: string }>;
   changed?: Array<{ cardCode: string | null; name: string; diff: Array<{ key: string }> }>;
   missing?: Array<{ cardCode: string | null; name: string }>;
+  returned?: Array<{ cardCode: string; name: string }>;
 } | null {
   try {
     const buf = fs.readFileSync(
@@ -124,6 +126,7 @@ function buildNotes(
     lines.push(`- **New**: ${c.new}`);
     lines.push(`- **Changed**: ${c.changed}`);
     lines.push(`- **Missing (in DB, absent from latest scrape)**: ${c.missing}`);
+    lines.push(`- **Back (absent from the last release)**: ${c.returned}`);
     lines.push('');
     const news = changes.new ?? [];
     if (news.length > 0) {
@@ -144,6 +147,16 @@ function buildNotes(
         lines.push(`- \`${c2.cardCode ?? '?'}\` — ${c2.name}: ${keys}`);
       }
       if (chg.length > 25) lines.push(`- …and ${chg.length - 25} more.`);
+      lines.push('');
+    }
+    const back = changes.returned ?? [];
+    if (back.length > 0) {
+      lines.push('### Cards that are back');
+      lines.push('');
+      for (const b of back.slice(0, 25)) {
+        lines.push(`- \`${b.cardCode}\` — ${b.name}`);
+      }
+      if (back.length > 25) lines.push(`- …and ${back.length - 25} more.`);
       lines.push('');
     }
     const mis = changes.missing ?? [];
