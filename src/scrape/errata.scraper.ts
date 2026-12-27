@@ -265,13 +265,16 @@ async function extractErrataFromPage(
       //    only if it's *just* the marker (avoid catching text that mentions
       //    "[NEW TEXT]" as part of a paragraph).
       if (MARKER_TAGS.has(tag) && text.length < 40) {
-        if (/^\[?\s*NEW\s+TEXT\s*\]?$/i.test(text)) {
+        // The Radiance page puts the separator and the marker in one
+        // paragraph: <p>▲<br><strong>[OLD TEXT]</strong></p>.
+        const marker = text.replace(/^▲\s*/, '');
+        if (/^\[?\s*NEW\s+TEXT\s*\]?$/i.test(marker)) {
           if (lastMarkerText !== 'new') state = 'new';
           lastMarkerText = 'new';
           node = walker.nextNode();
           continue;
         }
-        if (/^\[?\s*OLD\s+TEXT\s*\]?$/i.test(text)) {
+        if (/^\[?\s*OLD\s+TEXT\s*\]?$/i.test(marker)) {
           if (lastMarkerText !== 'old') state = 'old';
           lastMarkerText = 'old';
           node = walker.nextNode();
