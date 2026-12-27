@@ -44,13 +44,13 @@ Assets attached to every release / uploaded to the HF mirror:
 
 ## What's in the box
 
-- **Full card corpus** — every card visible in the Card Gallery (Vendetta,
-  Origins, Origins - Proving Grounds, Spiritforged, Unleashed), including
-  variants and reprints. Currently ~1 080 cards across 5 sets.
+- **Full card corpus** — every card visible in the Card Gallery (Radiance,
+  Vendetta, Origins, Origins - Proving Grounds, Spiritforged, Unleashed),
+  including variants and reprints. Currently ~1 400 cards across 6 sets.
 - **Official errata merged in** — errata pages linked from the Rules Hub
-  (Origins / Spiritforged / Unleashed) are parsed and applied to matching
-  cards. Both `abilityOriginal` (as printed) and `abilityCorrected` (post-
-  errata) are kept side by side.
+  (Origins / Spiritforged / Unleashed / Vendetta / Radiance) are parsed and
+  applied to matching cards. Both `abilityOriginal` (as printed) and
+  `abilityCorrected` (post-errata) are kept side by side.
 - **Manual override layer** — a hand-editable `card_errata.csv` always beats
   the auto-scraped errata, so you can fix any edge case without editing code.
 - **Hand-checked corrections** — where the gallery's data contradicts the
