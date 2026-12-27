@@ -228,6 +228,7 @@ async function extractErrataFromPage(
     // Guard so nested <strong>[NEW TEXT]</strong> inside <p>[NEW TEXT]</p>
     // doesn't fire the marker twice back-to-back.
     let lastMarkerText: string | null = null;
+    let lastPushed: HTMLElement | null = null;
 
     const flush = (): void => {
       if (!currentCard) return;
@@ -316,10 +317,13 @@ async function extractErrataFromPage(
       if (currentCard && state && CONTENT_TAGS.has(tag)) {
         if (text && !/^\[?(NEW|OLD)\s+TEXT\]?$/i.test(text) && text !== '▲') {
           const buf = state === 'new' ? currentCard.newParas : currentCard.oldParas;
-          // Skip if the previous entry already ends with this text (parent /
-          // child duplication e.g. <p><em>x</em></p>).
-          const last = buf[buf.length - 1];
-          if (last !== text) buf.push(text);
+          // Skip elements nested inside the last one pushed (e.g. <li><p>x</p></li>):
+          // their text is already in it. Compare elements, not text, because a
+          // card can repeat a line in sibling paragraphs.
+          if (!lastPushed?.contains(el)) {
+            buf.push(text);
+            lastPushed = el;
+          }
         }
         // Fallthrough for possible UL children — the walker will visit LI
         // separately.
