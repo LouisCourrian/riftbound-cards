@@ -38,7 +38,8 @@ Every step is a standalone npm script so you can debug in isolation.
 | `npm run db:push` | `prisma db push` — sync the schema to SQLite. Only needed on first install and after editing `prisma/schema.prisma`. |
 | `npm run db:seed` | Loads the normalised JSON into SQLite. Incremental: skips unchanged rows, writes a `data/normalized/changes.json` changelog. |
 | `npm run export` | Writes `data/exports/cards.json`, `cards.csv`, `card_errata.csv`. |
-| `npm run update` | The whole pipeline in one line: `scrape:gallery → scrape:errata → normalize → validate → db:seed → export`. |
+| `npm run promos` | `fetch:promos` then `build:promos`: downloads the promo catalogue (~30 requests, a few seconds), matches it with the cards in the database, writes `data/exports/promos.json` and `promos.csv`. |
+| `npm run update` | The whole pipeline in one line: `scrape:gallery → scrape:errata → normalize → validate → db:seed → export → promos`. |
 | `npm test` | Runs the Vitest suite. |
 
 ## Typical first-run
@@ -113,6 +114,26 @@ Use that to fix any errata the scraper mis-attributes — for example the
 official "Leblanc, Deceiver" errata whose subtitle doesn't match any card
 currently in the gallery.
 
+## Promos
+
+`npm run promos` lists the printings the gallery does not show, from
+TCGplayer's catalogue through <https://tcgcsv.com>. TCGCSV asks for **at most
+one sync per 24 hours**: once downloaded, work on the matching with
+`npm run build:promos` alone.
+
+- Gallery cards are read from the SQLite database, not from the latest scrape:
+  the database keeps a card the gallery loses for a day, which would otherwise
+  show up as a promo. Run `db:seed` first.
+- `data/normalized/promo-review-needed.json` lists what a human should look at:
+  - `unknown-group`: a new catalogue group, left out. If it only holds promos,
+    add its abbreviation to `PROMO_GROUPS` in `src/promos/match-promos.ts`. An
+    upcoming set needs nothing: it is picked up once the gallery has it.
+  - `no-base-card`: no gallery card has that number or that name.
+  - `same-number-other-name`: the catalogue gives it another card's number. The
+    name decides, `cardNumber` keeps what the catalogue says.
+- Nothing is written when a check fails (duplicate, link to an unknown card,
+  more than 10 % of the list gone): the previous files stay.
+
 ## Mirroring to Hugging Face
 
 The same three formats are mirrored to
@@ -137,8 +158,9 @@ Prerequisites:
 3. If you're publishing to a different dataset than the default, override the
    target: `HF_DATASET=your-user/your-dataset`.
 
-The script uploads `cards.json`, `cards.csv`, `card_errata.csv` and
-`riftbound.db`, plus a `README.md` dataset card that includes the YAML
+The script uploads `cards.json`, `cards.csv`, `card_errata.csv`,
+`riftbound.db` and the two promo files when they exist, plus a `README.md`
+dataset card that includes the YAML
 frontmatter Data Studio needs (license, tags, default `train` split pointing
 at `cards.csv`) and the legal notice.
 
@@ -175,6 +197,9 @@ runs the whole pipeline unattended:
 - Publishes both the GitHub release and the Hugging Face snapshot **only
   when something changed** (skips quiet days entirely). A card that the last
   release lacked and that is back counts as a change (`returned`).
+- Builds the promo list in a step of its own. If the promo catalogue is down,
+  the step shows as failed, and the official cards are published with the
+  previous promo files.
 - Fails safely if the scrape returns fewer than 500 cards — signal that
   the site's DOM probably changed.
 
@@ -203,7 +228,8 @@ The `release` script:
 - refuses to run if that tag already exists (pass `--force` to replace),
 - auto-generates release notes from `data/normalized/changes.json`
   (delta since the previous seed — new / changed / missing / returned cards),
-- calls `gh release create` with the three assets attached.
+- calls `gh release create` with the assets attached, promo files included
+  when they exist.
 
 Prerequisites: the [GitHub CLI](https://cli.github.com/) installed and
 authenticated (`gh auth login`), and the current repo linked to a GitHub
@@ -219,6 +245,7 @@ data/
 │  ├─ gallery-cards.raw.json       # output of scrape:gallery
 │  ├─ gallery-extra-copies.json    # cards the gallery listed more than once
 │  ├─ errata.raw.json              # output of scrape:errata
+│  ├─ promo-catalog.raw.json       # output of fetch:promos
 │  └─ network-report.json          # summary from `discover`
 ├─ manual/
 │  ├─ card_errata.csv              # you edit this; git-tracked
@@ -228,11 +255,15 @@ data/
 │  ├─ card_errata.normalized.json  # merged errata (scraped + manual)
 │  ├─ review-needed.json           # things a human should look at
 │  ├─ validation-report.json       # output of `validate`
-│  └─ changes.json                 # last-seed's diff report
+│  ├─ changes.json                 # last-seed's diff report
+│  ├─ promo-changes.json           # promos new / changed / missing
+│  └─ promo-review-needed.json     # promos a human should look at
 ├─ exports/
 │  ├─ cards.json                   # arrays stay arrays
 │  ├─ cards.csv                    # arrays serialized as JSON strings
-│  └─ card_errata.csv
+│  ├─ card_errata.csv
+│  ├─ promos.json                  # printings the gallery does not show
+│  └─ promos.csv
 └─ riftbound.db                    # SQLite (created by `db:push`)
 ```
 
